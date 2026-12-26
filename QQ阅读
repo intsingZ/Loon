@@ -1,0 +1,28 @@
+# 1. 精准版：仅清空广告位 102307（截图中的年卡 145 元弹窗），保留其他广告位
+# response if ${url} ~= /^https:\/\/commontgw\.reader\.qq\.com\/common\/adV3/ && ${response.status} == 200 then response.json.jq(".data |= map(if .positionId == 102307 then .ads = [] else . end)")
+
+# 2. 全量版：清空 adV3 所有广告位的广告（含开屏/弹窗/信息流推广卡片）
+response if ${url} ~= /^https:\/\/commontgw\.reader\.qq\.com\/common\/adV3/ && ${response.status} == 200 then response.json.jq(".data |= map(.ads = [])")
+
+# 3. 开屏广告（firstOpenApp/ad，广告位 204144）
+response if ${url} ~= /^https:\/\/commontgw\.reader\.qq\.com\/common\/firstOpenApp\/ad/ && ${response.status} == 200 then response.json.jq(".data |= map(.ads = [])")
+
+# 4. 阅读页/书籍启动页内嵌促销弹窗（bookstart 返回的 ads：年卡直降、5折购、邀好友等）
+response if ${url} ~= /^https:\/\/commontgw\.reader\.qq\.com\/v7_6_6\/nativepage\/bookstart/ && ${response.status} == 200 then response.json.jq(".ads = []")
+
+# ------------------------------------------------------------------
+# 以下为可选加固规则，默认注释；如遇残留广告或广告 SDK 频繁请求再取消注释。
+# 注意 com-ad/config 是广告位/投放策略总配置，拦截后可能影响部分运营活动入口。
+# ------------------------------------------------------------------
+
+# 5. 广告位与投放策略配置（返回空配置，保持 JSON 结构避免解析异常）
+# response if ${url} ~= /^https:\/\/comapi\.reader\.qq\.com\/com-ad\/config/ then response.body.mock("json", `{"code":0,"platforms":[],"positions":[],"operations":[],"adLoad":{},"context":{}}`, 200)
+
+# 6. 广告素材兜底拦截（仅拦 /BookAd/，不影响小Q企鹅形象等正常资源）
+# request if ${url} ~= /^https:\/\/16dd-advertise-1252317822\.file\.myqcloud\.com\/BookAd\// then reject_img(200)
+
+# 7. 第三方广告 SDK / 广告上报域名
+# request if ${url} ~= /^https:\/\/(lf-cdn-tos\.bytescm\.com\/obj\/static\/ad\/|tnc3-alisc1\.zijieapi\.com\/get_domains\/|szmg\.qq\.com\/cgi-bin\/log_data\.fcg)/ then reject(200)
+
+# 8. 广告/推送加密配置下发
+# request if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v3\/config\/pull/ then reject_dict(200)
